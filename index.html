@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>6G Network Traffic Forecaster</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans antialiased flex h-screen overflow-hidden">
+
+    <aside class="w-64 bg-gray-800 flex flex-col border-r border-gray-700">
+        <div class="h-16 flex items-center justify-center border-b border-gray-700">
+            <h1 class="text-xl font-bold text-blue-400">6G Net-Predict</h1>
+        </div>
+        <nav class="flex-1 p-4 space-y-2">
+            <a href="#" class="block px-4 py-2 bg-blue-600 rounded-md text-white font-medium">Dashboard</a>
+        </nav>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-y-auto">
+        <header class="h-16 bg-gray-800 flex items-center justify-between px-6 border-b border-gray-700">
+            <h2 class="text-2xl font-semibold">Traffic Forecasting Overview</h2>
+            <button onclick="fetchForecast()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-md text-sm font-medium transition">Refresh Data</button>
+        </header>
+
+        <div class="p-6 space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-gray-800 p-5 rounded-lg border border-gray-700 shadow-md">
+                    <h3 class="text-gray-400 text-sm font-medium">Current Bandwidth Usage</h3>
+                    <p class="text-3xl font-bold mt-2 text-white"><span id="current-bw">--</span> <span class="text-lg text-gray-400">Tbps</span></p>
+                </div>
+                <div class="bg-gray-800 p-5 rounded-lg border border-gray-700 shadow-md">
+                    <h3 class="text-gray-400 text-sm font-medium">Predicted Peak Load (Next 10m)</h3>
+                    <p class="text-3xl font-bold mt-2 text-red-400"><span id="predicted-bw">--</span> <span class="text-lg text-red-400/70">Tbps</span></p>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 p-5 rounded-lg border border-gray-700 shadow-md w-full">
+                <h3 class="text-lg font-medium mb-4">Live Traffic vs. LSTM Model Prediction</h3>
+                <div class="relative h-96 w-full"><canvas id="trafficChart"></canvas></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const ctx = document.getElementById('trafficChart').getContext('2d');
+        const trafficChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['T-8', 'T-7', 'T-6', 'T-5', 'T-4', 'T-3', 'T-2', 'T-1', 'Prediction'],
+                datasets: [
+                    { label: 'Actual Traffic', data: [], borderColor: '#3b82f6', fill: false, tension: 0.4 },
+                    { label: 'Predicted Traffic', data: [], borderColor: '#f87171', borderDash: [5, 5], fill: false, tension: 0.4 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { color: '#374151' }, ticks: { color: '#9ca3af' } }, y: { grid: { color: '#374151' }, ticks: { color: '#9ca3af' } } } }
+        });
+
+        async function fetchForecast() {
+            try {
+                const response = await fetch('http://localhost:5000/api/forecast');
+                const data = await response.json();
+                
+                const history = data.history;
+                const prediction = data.next_prediction;
+
+                const actualData = [...history, null];
+                const predictedData = Array(8).fill(null);
+                predictedData[7] = history[7]; 
+                predictedData[8] = prediction; 
+
+                trafficChart.data.datasets[0].data = actualData;
+                trafficChart.data.datasets[1].data = predictedData;
+                
+                document.getElementById('current-bw').innerText = history[7].toFixed(2);
+                document.getElementById('predicted-bw').innerText = prediction.toFixed(2);
+
+                trafficChart.update();
+            } catch (error) { console.error('Error:', error); }
+        }
+        fetchForecast();
+    </script>
+</body>
+</html> 
